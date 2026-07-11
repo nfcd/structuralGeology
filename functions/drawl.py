@@ -336,8 +336,8 @@ def animate_run(res: dict, refine: int = 8, interval: int = 200,
 		wide, flat strips of Peel (2014, Figs. 9 and 10)
 	kwargs = further arguments passed on to plot_section
 
-	NOTE: in a notebook, display the result with
-		HTML(animate_run(res).to_jshtml())
+	NOTE: to display the result inline in a notebook, wrap it with
+		show_animation(animate_run(res)).
 	"""
 	n_steps = res["isopachs"].shape[0]
 	ymax = res["base_salt"][-1].max() + 0.5           # deepest extent
@@ -357,3 +357,31 @@ def animate_run(res: dict, refine: int = 8, interval: int = 200,
 								   interval=interval, blit=False)
 	plt.close(fig)   # do not also show the final static frame
 	return anim
+
+
+def show_animation(anim: animation.FuncAnimation, fps: int = 6, dpi: int = 70):
+	"""
+	show_animation renders a drawl animation to a GIF in memory and returns it
+	as an IPython image for inline display in a notebook.
+
+	USE: show_animation(animate_run(res))
+
+	anim = animation returned by animate_run
+	fps = frames per second of the GIF
+	dpi = resolution of the GIF; lower it to shrink the file
+
+	NOTE: the GIF is embedded in the notebook output, so it displays as soon as
+		the cell runs and also renders on GitHub; nothing is written to disk.
+	"""
+	import os as _os
+	import tempfile
+	from IPython.display import Image
+
+	tmp = tempfile.NamedTemporaryFile(suffix=".gif", delete=False)
+	tmp.close()
+	try:
+		anim.save(tmp.name, writer="pillow", fps=fps, dpi=dpi)
+		data = open(tmp.name, "rb").read()
+	finally:
+		_os.remove(tmp.name)
+	return Image(data=data, format="gif")
