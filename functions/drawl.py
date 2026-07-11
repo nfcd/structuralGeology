@@ -203,7 +203,7 @@ def _smooth(y: np.ndarray, window: int) -> np.ndarray:
 	return np.convolve(ypad, kernel, mode="valid")
 
 
-# colours sampled from Fig. 10 of Peel (2014), oldest bed first
+# path to a colormap similar to Peel (2014)
 _CMAP_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 						  "..", "data", "minibasins", "peel_colormap.csv")
 
@@ -226,7 +226,7 @@ def load_peel_cmap(path: str = _CMAP_PATH) -> Colormap:
 		stops = plt.get_cmap("hsv")(np.linspace(0.0, 0.66, 9))[:, :3]
 	return LinearSegmentedColormap.from_list("peel", stops)
 
-
+# load the Peel colormap once, so it is available for all calls to plot_section
 peel_cmap = load_peel_cmap()
 
 
