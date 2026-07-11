@@ -81,6 +81,7 @@ The list of the notebooks grouped by topic is as follows:
 
 ### Salt
 47 - [Salt minibasins: The DRAWL model](/notebooks/nb47_minibasins.ipynb)<br>
+48 - [Ramp-syncline basins: The SaltDragon model](/notebooks/nb47_minibasins.ipynb)<br>
 
 ### Geophysics
 

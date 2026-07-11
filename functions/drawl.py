@@ -263,13 +263,15 @@ def _refine(x: np.ndarray, y: np.ndarray, factor: int) -> tuple:
 
 def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 				 refine: int = 8, salt_color: str = "cyan",
-				 layers_per_cycle: int = None):
+				 layers_per_cycle: int = None, title: str = "",
+				 ve: float = 0.5, ylim: tuple = None, width: float = 13.0,
+				 set_aspect: bool = True):
 	"""
 	plot_section draws one section of a drawl run in the style of Peel (2014):
 	salt in cyan, basement in grey, and the suprasalt sediments coloured by age.
 
 	USE: ax = plot_section(res, step, ax, cmap, refine, salt_color,
-						   layers_per_cycle)
+						   layers_per_cycle, title, ve, ylim, width, set_aspect)
 
 	res = dictionary returned by drawl
 	step = time step to draw; -1 (default) is the final one
@@ -283,6 +285,13 @@ def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 	salt_color = colour of the salt
 	layers_per_cycle = if an integer, repeat the colours every that many layers
 		instead of running one gradient over the whole stratigraphy
+	title = axis title
+	ve = vertical exaggeration; the same value is used by animate_run, so a
+		single section and an animation frame are drawn at the same scale.
+	ylim = (deep, shallow) depth limits; if None they are taken from the frame.
+	width = width, in inches, of the figure created when ax is None.
+	set_aspect = if True, fix the box aspect from 've' so the scale is exact;
+		set False to let the section fill a supplied axis (e.g. in a grid).
 
 	NOTE: beds are coloured by their absolute age over the whole run, so a bed
 		keeps its colour as the model evolves.
@@ -290,17 +299,22 @@ def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 	x = res["x"]
 	hor = horizons_at(res, step)
 	base = res["base_salt"][step]
+	xspan = x.max() - x.min()
+	if ylim is None:
+		deep = base.max() + 1.0          # deepest point (bottom of the section)
+		shallow = hor[-1].min()          # shallowest (sediment surface)
+	else:
+		deep, shallow = ylim
+	box = (deep - shallow)*ve/xspan
 	if ax is None:
-		_, ax = plt.subplots(figsize=(13, 4))
-	ax.set_aspect("auto")   # the section fills its box; never scale x to depth
+		_, ax = plt.subplots(figsize=(width, width*box + 1.4))
 	n = hor.shape[0]
 	if cmap is None:
 		cmap = peel_cmap
 	cm = plt.get_cmap(cmap) if isinstance(cmap, str) else cmap
 	xf, base_f = _refine(x, base, refine)
 	hor_f = np.vstack([_refine(x, hor[k], refine)[1] for k in range(n)])
-	ymax = base.max() + 1.0
-	ax.fill_between(xf, base_f, ymax, color="0.72")            # basement
+	ax.fill_between(xf, base_f, deep, color="0.72")            # basement
 	ax.fill_between(xf, hor_f[0], base_f, color=salt_color)    # salt
 	n_total = res["isopachs"].shape[0] + 1   # seed + every deposited layer
 	for k in range(n - 1):                   # sediments, oldest to youngest
@@ -310,9 +324,13 @@ def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 			t = k/max(n_total - 1, 1)
 		ax.fill_between(xf, hor_f[k + 1], hor_f[k], color=cm(t), lw=0)
 	ax.set_xlim(x.min(), x.max())
-	ax.set_ylim(ymax, hor_f[-1].min())       # depth increases downwards
+	ax.set_ylim(deep, shallow)               # depth increases downwards
+	if set_aspect:
+		ax.set_box_aspect(box)
 	ax.set_xlabel("distance (dimensionless)")
 	ax.set_ylabel("depth (dimensionless)")
+	if title:
+		ax.set_title(title, loc="left")
 	return ax
 
 
@@ -333,24 +351,81 @@ def animate_run(res: dict, refine: int = 8, interval: int = 200,
 	title = text prefixed to the "step i / n" frame label
 	width = figure width, in inches
 	ve = vertical exaggeration: 1 is true scale, and values below 1 give the
-		wide, flat strips of Peel (2014, Figs. 9 and 10)
+		wide, flat strips of Peel (2014)
 	kwargs = further arguments passed on to plot_section
 	"""
 	n_steps = res["isopachs"].shape[0]
-	ymax = res["base_salt"][-1].max() + 0.5           # deepest extent
-	ymin = min(res["top_salt"].min(), 0.0) - 0.3      # shallowest (bald salt)
+	deep = res["base_salt"][-1].max() + 0.5           # deepest extent
+	shallow = min(res["top_salt"].min(), 0.0) - 0.3   # shallowest (bald salt)
 	xspan = res["x"].max() - res["x"].min()
-	box = (ymax - ymin)*ve/xspan                      # axis height / width
+	box = (deep - shallow)*ve/xspan                   # axis height / width
 	fig, ax = plt.subplots(figsize=(width, width*box + 1.4))
 
 	def draw(i):
 		ax.clear()
-		plot_section(res, step=i, ax=ax, refine=refine, **kwargs)
-		ax.set_ylim(ymax, ymin)                       # fixed frame
-		ax.set_box_aspect(box)                        # fixed exaggeration
+		# same scaling as a standalone plot_section, in a fixed frame
+		plot_section(res, step=i, ax=ax, refine=refine, ve=ve,
+					 ylim=(deep, shallow), **kwargs)
 		ax.set_title(f"{title}step {i} / {n_steps}", loc="left")
 
 	anim = animation.FuncAnimation(fig, draw, frames=range(n_steps + 1),
 								   interval=interval, blit=False)
 	plt.close(fig)   # do not also show the final static frame
+	return anim
+
+
+def animate_runs(runs: list, titles: list = None, interval: int = 200,
+				 width: float = 13.0, ve: float = 0.35, refine: int = 8,
+				 **kwargs) -> animation.FuncAnimation:
+	"""
+	animate_runs plays several drawl runs together, one per stacked panel, under
+	a single time control, so their evolution can be compared side by side. The
+	panels share common depth limits and are packed tightly to stay compact.
+
+	USE: anim = animate_runs(runs, titles, interval, width, ve, refine)
+
+	runs = list of runs, each a dictionary returned by drawl
+	titles = optional list of panel labels, one per run
+	interval = delay between frames, in milliseconds
+	width = figure width, in inches
+	ve = vertical exaggeration, which sets the height of each panel. Default 0.35.
+	refine = display upsampling factor, passed to plot_section
+	kwargs = passed on to plot_section (e.g. cmap, layers_per_cycle)
+
+	NOTE: display it in a notebook with HTML(animate_runs(runs).to_jshtml());
+		that embeds every frame, so leave such cells unexecuted when committing.
+	"""
+	m = len(runs)
+	n = max(r["isopachs"].shape[0] for r in runs)
+	if titles is None:
+		titles = [""]*m
+	xspan = runs[0]["x"].max() - runs[0]["x"].min()
+	deep = max(r["base_salt"][-1].max() for r in runs) + 0.5
+	shallow = min(min(r["top_salt"].min(), 0.0) for r in runs) - 0.3
+	panel_h = width*(deep - shallow)/xspan*ve         # height of one panel
+	fig, axes = plt.subplots(m, 1, sharex=True,
+							 figsize=(width, panel_h*m + 0.7),
+							 gridspec_kw={"hspace": 0.08})
+	if m == 1:
+		axes = [axes]
+	fig.subplots_adjust(left=0.06, right=0.99, top=0.99, bottom=0.08)
+
+	def draw(i):
+		for j, (r, ax) in enumerate(zip(runs, axes)):
+			ax.clear()
+			steps_r = r["isopachs"].shape[0]
+			fi = min(i, steps_r)
+			# fill the panel (no box aspect) so the stack stays compact
+			plot_section(r, step=fi, ax=ax, refine=refine,
+						 ylim=(deep, shallow), set_aspect=False, **kwargs)
+			ax.set_ylabel("")
+			ax.text(0.01, 0.93, f"{titles[j]}step {fi} / {steps_r}",
+					transform=ax.transAxes, va="top", fontsize=9,
+					bbox=dict(fc="white", ec="none", alpha=0.7, pad=1))
+			if j < m - 1:
+				ax.set_xlabel("")
+
+	anim = animation.FuncAnimation(fig, draw, frames=range(n + 1),
+								   interval=interval, blit=False)
+	plt.close(fig)
 	return anim
