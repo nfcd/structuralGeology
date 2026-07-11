@@ -79,10 +79,13 @@ The list of the notebooks grouped by topic is as follows:
 42- [Trishear inverse modelling](/notebooks/nb42_trishear_inversion.ipynb)<br>
 43- [Trishear modelling of Shijia trench site](/notebooks/nb43_trishear_shijia.ipynb)<br>
 
+### Salt
+47 - [Salt minibasins: The DRAWL model](/notebooks/nb47_minibasins.ipynb)<br>
+
 ### Geophysics
 
 39- [Seismic imaging](/notebooks/nb39_seismic_image.ipynb)
 
 If you have any questions, please contact me at [nestor.cardozo@uis.no](mailto:nestor.cardozo@uis.no).
 
-Last updated: June 2, 2026
+Last updated: July 11, 2026

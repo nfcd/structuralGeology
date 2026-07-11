@@ -1,0 +1,12 @@
+# R,G,B  oldest->youngest; sampled from Peel (2014) Fig. 10
+# grey stops (Peel's top-of-salt marker line) removed so the lowest beds
+# start yellow -> orange, as in the paper, and do not clash with the basement
+1.0000,1.0000,0.5333
+1.0000,0.6549,0.2627
+0.9961,0.5765,0.2824
+0.1725,0.5412,0.3255
+0.5373,0.7529,0.9961
+0.1569,0.1294,0.5412
+0.1882,0.7608,0.7569
+0.9922,0.5294,0.0235
+0.1333,1.0000,1.0000
