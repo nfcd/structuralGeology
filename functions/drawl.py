@@ -1,3 +1,26 @@
+"""
+drawl.py: a simple 2D forward model of salt-withdrawal minibasins, and
+functions to plot and animate salt-tectonics column models.
+
+Model:
+	drawl -- salt-withdrawal minibasins under aggradation to a rising base
+		level (DRAWL scheme of Peel, 2014). Dimensionless.
+
+The section is divided into vertical columns. Lateral changes of the load on
+top of the salt drive lateral salt flow between columns, and the sediment
+cover moves vertically with the top of the salt. The model history is
+returned as a dictionary, which the plotting functions read:
+	plot_section -- draw one section (time step) of a run
+	animate_run -- animate one run
+	animate_runs -- animate several runs together, one panel each
+	horizons_at -- depth of every stratigraphic interface at one time step
+	load_peel_cmap -- stratal colormap of Peel (2014)
+
+The plotting functions also accept runs of prograde (prograde.py), which
+returns a dictionary with the same keys.
+
+The full reference is in the docstring of drawl.
+"""
 import os
 import numpy as np
 import matplotlib.pyplot as plt
@@ -6,6 +29,9 @@ from matplotlib.colors import Colormap, LinearSegmentedColormap
 from scipy.interpolate import PchipInterpolator
 
 
+# drawl mirrors the inputs of Peel's DRAWL spreadsheet, so it has many
+# parameters, and many intermediate arrays for clarity of the scheme.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments,too-many-locals
 def drawl(base_salt: np.ndarray,
 		  seed_thickness: np.ndarray,
 		  n_steps: int = 32,
@@ -238,15 +264,43 @@ def horizons_at(res: dict, step: int = -1) -> np.ndarray:
 
 	USE: hor = horizons_at(res, step)
 
-	res = dictionary returned by drawl
+	res = dictionary returned by drawl or prograde
 	step = time step; -1 (default) is the final one
 	"""
 	top_salt = res["top_salt"][step]
-	seed = res["sed_thickness"][0]
-	n = res["isopachs"].shape[0] if step == -1 else step
-	layers = np.vstack((seed, res["isopachs"][:n]))
+	if "layers" in res:
+		# prograde stores the whole layer stack at every frame (layers not
+		# yet deposited have zero thickness, and erosion may have thinned
+		# older layers)
+		layers = res["layers"][step]
+	else:
+		# drawl deposits one layer per time step
+		n = res["isopachs"].shape[0] if step == -1 else step
+		seed = res["sed_thickness"][0]
+		layers = np.vstack((seed, res["isopachs"][:n]))
 	return top_salt - np.vstack((np.zeros_like(top_salt),
 								 np.cumsum(layers, axis=0)))
+
+
+def _shallowest(res: dict) -> float:
+	"""
+	_shallowest returns the shallowest depth reached during a run: the
+	sediment surface (prograde) or bald salt above the datum (drawl).
+	"""
+	shallow = min(res["top_salt"].min(), 0.0)
+	if "surface" in res:
+		shallow = min(shallow, res["surface"].min())
+	return shallow
+
+
+def _frame_label(res: dict, i: int) -> str:
+	"""
+	_frame_label returns the label of frame i of a run: the time in days for
+	prograde, the step number for drawl.
+	"""
+	if "time" in res:
+		return f"day {res['time'][i]:.1f} / {res['time'][-1]:.1f}"
+	return f"step {i} / {res['base_salt'].shape[0] - 1}"
 
 
 def _refine(x: np.ndarray, y: np.ndarray, factor: int) -> tuple:
@@ -261,19 +315,23 @@ def _refine(x: np.ndarray, y: np.ndarray, factor: int) -> tuple:
 	return xf, PchipInterpolator(x, y)(xf)
 
 
+# plot_section exposes every display option as a documented argument.
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments,too-many-locals
 def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 				 refine: int = 8, salt_color: str = "cyan",
 				 layers_per_cycle: int = None, title: str = "",
 				 ve: float = 0.5, ylim: tuple = None, width: float = 13.0,
-				 set_aspect: bool = True):
+				 set_aspect: bool = True, line_color: str = None,
+				 xlim: tuple = None):
 	"""
 	plot_section draws one section of a drawl run in the style of Peel (2014):
 	salt in cyan, basement in grey, and the suprasalt sediments coloured by age.
 
 	USE: ax = plot_section(res, step, ax, cmap, refine, salt_color,
-						   layers_per_cycle, title, ve, ylim, width, set_aspect)
+						   layers_per_cycle, title, ve, ylim, width, set_aspect,
+						   line_color, xlim)
 
-	res = dictionary returned by drawl
+	res = dictionary returned by drawl or prograde
 	step = time step to draw; -1 (default) is the final one
 	ax = axis handle; a new figure is created if None
 	cmap = Colormap or colormap name; defaults to peel_cmap
@@ -281,7 +339,8 @@ def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 		shape-preserving spline on refine times as many points, giving the
 		smooth contacts of Peel's figures. 1 plots the raw, angular model
 		output. This is purely cosmetic and does not touch the model; the
-		physical smoothing of the sediment load is drawl's load_smoothing.
+		physical smoothing of the load is drawl's load_smoothing or
+		prograde's cover_strength.
 	salt_color = colour of the salt
 	layers_per_cycle = if an integer, repeat the colours every that many layers
 		instead of running one gradient over the whole stratigraphy
@@ -292,6 +351,11 @@ def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 	width = width, in inches, of the figure created when ax is None.
 	set_aspect = if True, fix the box aspect from 've' so the scale is exact;
 		set False to let the section fill a supplied axis (e.g. in a grid).
+	line_color = if given, draw every layer boundary, the top and base of the
+		salt in this colour, as in a line drawing. Default None (no lines).
+	xlim = (left, right) distance limits, to show only part of the section.
+		Default None (the whole section). The vertical exaggeration 've'
+		applies to the window shown.
 
 	NOTE: beds are coloured by their absolute age over the whole run, so a bed
 		keeps its colour as the model evolves.
@@ -299,7 +363,9 @@ def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 	x = res["x"]
 	hor = horizons_at(res, step)
 	base = res["base_salt"][step]
-	xspan = x.max() - x.min()
+	if xlim is None:
+		xlim = (x.min(), x.max())
+	xspan = xlim[1] - xlim[0]
 	if ylim is None:
 		deep = base.max() + 1.0          # deepest point (bottom of the section)
 		shallow = hor[-1].min()          # shallowest (sediment surface)
@@ -323,17 +389,25 @@ def plot_section(res: dict, step: int = -1, ax=None, cmap=None,
 		else:
 			t = k/max(n_total - 1, 1)
 		ax.fill_between(xf, hor_f[k + 1], hor_f[k], color=cm(t), lw=0)
-	ax.set_xlim(x.min(), x.max())
+	if line_color is not None:
+		# boundaries of the layers (zero-thickness layers just overlap),
+		# plus the base of the salt
+		for k in range(n):
+			ax.plot(xf, hor_f[k], color=line_color, lw=0.6)
+		ax.plot(xf, base_f, color=line_color, lw=0.6)
+	ax.set_xlim(xlim)
 	ax.set_ylim(deep, shallow)               # depth increases downwards
 	if set_aspect:
 		ax.set_box_aspect(box)
-	ax.set_xlabel("distance (dimensionless)")
-	ax.set_ylabel("depth (dimensionless)")
+	units = res.get("units", "dimensionless")
+	ax.set_xlabel(f"distance ({units})")
+	ax.set_ylabel(f"depth ({units})")
 	if title:
 		ax.set_title(title, loc="left")
 	return ax
 
 
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments,too-many-locals
 def animate_run(res: dict, refine: int = 8, interval: int = 200,
 				title: str = "", width: float = 13.0, ve: float = 0.5,
 				**kwargs) -> animation.FuncAnimation:
@@ -343,21 +417,24 @@ def animate_run(res: dict, refine: int = 8, interval: int = 200,
 
 	USE: anim = animate_run(res, refine, interval, title, width, ve)
 
-	res = dictionary returned by drawl
+	res = dictionary returned by drawl or prograde
 	refine = display upsampling factor, passed to plot_section: the horizons are
 		drawn through a spline on refine times as many points. 1 gives the raw,
 		angular model output. Cosmetic only; it does not change the model.
 	interval = delay between frames, in milliseconds
-	title = text prefixed to the "step i / n" frame label
+	title = text prefixed to the frame label ("step i / n" for drawl,
+		"day t / duration" for prograde)
 	width = figure width, in inches
 	ve = vertical exaggeration: 1 is true scale, and values below 1 give the
 		wide, flat strips of Peel (2014)
 	kwargs = further arguments passed on to plot_section
 	"""
-	n_steps = res["isopachs"].shape[0]
+	n_steps = res["base_salt"].shape[0] - 1           # frames after the first
 	deep = res["base_salt"][-1].max() + 0.5           # deepest extent
-	shallow = min(res["top_salt"].min(), 0.0) - 0.3   # shallowest (bald salt)
-	xspan = res["x"].max() - res["x"].min()
+	shallow = _shallowest(res) - 0.3                  # shallowest
+	# width of the section shown (a window, if plot_section gets an xlim)
+	xlim = kwargs.get("xlim") or (res["x"].min(), res["x"].max())
+	xspan = xlim[1] - xlim[0]
 	box = (deep - shallow)*ve/xspan                   # axis height / width
 	fig, ax = plt.subplots(figsize=(width, width*box + 1.4))
 
@@ -366,7 +443,7 @@ def animate_run(res: dict, refine: int = 8, interval: int = 200,
 		# same scaling as a standalone plot_section, in a fixed frame
 		plot_section(res, step=i, ax=ax, refine=refine, ve=ve,
 					 ylim=(deep, shallow), **kwargs)
-		ax.set_title(f"{title}step {i} / {n_steps}", loc="left")
+		ax.set_title(f"{title}{_frame_label(res, i)}", loc="left")
 
 	anim = animation.FuncAnimation(fig, draw, frames=range(n_steps + 1),
 								   interval=interval, blit=False)
@@ -374,6 +451,7 @@ def animate_run(res: dict, refine: int = 8, interval: int = 200,
 	return anim
 
 
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments,too-many-locals
 def animate_runs(runs: list, titles: list = None, interval: int = 200,
 				 width: float = 13.0, ve: float = 0.35, refine: int = 8,
 				 **kwargs) -> animation.FuncAnimation:
@@ -384,7 +462,7 @@ def animate_runs(runs: list, titles: list = None, interval: int = 200,
 
 	USE: anim = animate_runs(runs, titles, interval, width, ve, refine)
 
-	runs = list of runs, each a dictionary returned by drawl
+	runs = list of runs, each a dictionary returned by drawl or prograde
 	titles = optional list of panel labels, one per run
 	interval = delay between frames, in milliseconds
 	width = figure width, in inches
@@ -396,12 +474,12 @@ def animate_runs(runs: list, titles: list = None, interval: int = 200,
 		that embeds every frame, so leave such cells unexecuted when committing.
 	"""
 	m = len(runs)
-	n = max(r["isopachs"].shape[0] for r in runs)
+	n = max(r["base_salt"].shape[0] - 1 for r in runs)
 	if titles is None:
 		titles = [""]*m
 	xspan = runs[0]["x"].max() - runs[0]["x"].min()
 	deep = max(r["base_salt"][-1].max() for r in runs) + 0.5
-	shallow = min(min(r["top_salt"].min(), 0.0) for r in runs) - 0.3
+	shallow = min(_shallowest(r) for r in runs) - 0.3
 	panel_h = width*(deep - shallow)/xspan*ve         # height of one panel
 	fig, axes = plt.subplots(m, 1, sharex=True,
 							 figsize=(width, panel_h*m + 0.7),
@@ -413,15 +491,15 @@ def animate_runs(runs: list, titles: list = None, interval: int = 200,
 	def draw(i):
 		for j, (r, ax) in enumerate(zip(runs, axes)):
 			ax.clear()
-			steps_r = r["isopachs"].shape[0]
+			steps_r = r["base_salt"].shape[0] - 1
 			fi = min(i, steps_r)
 			# fill the panel (no box aspect) so the stack stays compact
 			plot_section(r, step=fi, ax=ax, refine=refine,
 						 ylim=(deep, shallow), set_aspect=False, **kwargs)
 			ax.set_ylabel("")
-			ax.text(0.01, 0.93, f"{titles[j]}step {fi} / {steps_r}",
+			ax.text(0.01, 0.93, f"{titles[j]}{_frame_label(r, fi)}",
 					transform=ax.transAxes, va="top", fontsize=9,
-					bbox=dict(fc="white", ec="none", alpha=0.7, pad=1))
+					bbox={"fc": "white", "ec": "none", "alpha": 0.7, "pad": 1})
 			if j < m - 1:
 				ax.set_xlabel("")
 

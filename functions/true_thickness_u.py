@@ -5,18 +5,18 @@ def true_thickness_u(stk,dip,top,base):
 	Calculate true thickness with uncertainty propagation
 	
 	Parameters
-    ----------
-    stk, dip : UFloat
-        Strike and dip and their uncertainties in radians
-    top, base : sequence of length 3 coordinates of the top 
+	----------
+	stk, dip : UFloat
+		Strike and dip and their uncertainties in radians
+	top, base : sequence of length 3 coordinates of the top 
 		and base points of the unit in East (E), North (N), 
 		Up (U) system. Each coordinate has its uncertainty
 		(UFloat).
 
-    Returns
-    -------
-    UFloat
-        True thickness with uncertainty
+	Returns
+	-------
+	UFloat
+		True thickness with uncertainty
 	"""
 	# make the transformation matrix from ENU coordinates
 	# to SDP coordinates
@@ -26,10 +26,10 @@ def true_thickness_u(stk,dip,top,base):
 	cos_dip = umath.cos(dip)
 
 	a = [
-        [ sin_str,            cos_str,           0       ],
-        [-cos_str*cos_dip,    sin_str*cos_dip,   sin_dip ],
-        [-cos_str*sin_dip,    sin_str*sin_dip,  -cos_dip ]
-    ]
+		[ sin_str,            cos_str,           0       ],
+		[-cos_str*cos_dip,    sin_str*cos_dip,   sin_dip ],
+		[-cos_str*sin_dip,    sin_str*sin_dip,  -cos_dip ]
+	]
 	
 	# transform the top and base points
 	# from ENU to SDP coordinates

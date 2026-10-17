@@ -1,0 +1,5 @@
+# Style settings for this repository.
+# The Python functions in functions/ are indented with tabs, so pylint is told
+# to expect a tab (instead of its default of four spaces) per indentation level.
+[tool.pylint.format]
+indent-string = "\t"

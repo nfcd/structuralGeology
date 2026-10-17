@@ -241,15 +241,15 @@ def grid_inf_strain(pos,disp,k,par,plotpar,plotst,fig,ax):
 	if k == 0:
 		for i in range(ncells):
 			# if minimum number of stations
-				if min(inds[i,:]) >= 0:
-					xpyp = [[pos[inds[i,0],0],pos[inds[i,0],1]],\
-						[pos[inds[i,1],0],pos[inds[i,1],1]],\
-						[pos[inds[i,2],0],pos[inds[i,2],1]]]
-					# length in km
-					xpyp = np.divide(xpyp,1e3)
-					polygon = Polygon(xpyp, closed=True)
-					patches.append(polygon)
-					colors.append(vp[i])
+			if min(inds[i,:]) >= 0:
+				xpyp = [[pos[inds[i,0],0],pos[inds[i,0],1]],\
+					[pos[inds[i,1],0],pos[inds[i,1],1]],\
+					[pos[inds[i,2],0],pos[inds[i,2],1]]]
+				# length in km
+				xpyp = np.divide(xpyp,1e3)
+				polygon = Polygon(xpyp, closed=True)
+				patches.append(polygon)
+				colors.append(vp[i])
 	# if nearest neighbor or distance weighted
 	if k == 1 or k == 2:
 		count = 0

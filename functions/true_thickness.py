@@ -5,17 +5,17 @@ def true_thickness(stk,dip,top,base):
 	Calculate true thickness
 	
 	Parameters
-    ----------
-    stk, dip : float
-        Strike and dip in radians
-    top, base : sequence of length 3 coordinates of the top 
+	----------
+	stk, dip : float
+		Strike and dip in radians
+	top, base : sequence of length 3 coordinates of the top 
 		and base points of the unit in East (E), North (N), 
 		Up (U) system. 
 
-    Returns
-    -------
-    Float
-        True thickness
+	Returns
+	-------
+	Float
+		True thickness
 	"""
 	# make the transformation matrix from ENU coordinates
 	# to SDP coordinates
@@ -25,10 +25,10 @@ def true_thickness(stk,dip,top,base):
 	cos_dip = math.cos(dip)
 
 	a = [
-        [ sin_str,            cos_str,           0       ],
-        [-cos_str*cos_dip,    sin_str*cos_dip,   sin_dip ],
-        [-cos_str*sin_dip,    sin_str*sin_dip,  -cos_dip ]
-    ]
+		[ sin_str,            cos_str,           0       ],
+		[-cos_str*cos_dip,    sin_str*cos_dip,   sin_dip ],
+		[-cos_str*sin_dip,    sin_str*sin_dip,  -cos_dip ]
+	]
 	
 	# transform the top and base points
 	# from ENU to SDP coordinates

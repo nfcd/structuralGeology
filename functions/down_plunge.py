@@ -38,6 +38,6 @@ def down_plunge(bs,trd,plg):
 		for i in range(3):
 			dpbs[nv,i] = 0.0
 			for j in range(3):
-					dpbs[nv,i] = a[i,j]*bs[nv,j] + dpbs[nv,i]
+				dpbs[nv,i] = a[i,j]*bs[nv,j] + dpbs[nv,i]
 	
 	return dpbs

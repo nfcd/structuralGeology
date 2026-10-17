@@ -87,7 +87,7 @@ def int_bw_planes_u(stk1, dip1, stk2, dip2):
 def pole_from_plane_u(stk, dip):
 	"""
 	pole_from_plane wrapper for UFloat inputs.
-    Branching is done on nominal values only.
+	Branching is done on nominal values only.
 	"""
 	# compute pole to plane, use nominal values
 	p_trd0, p_plg0 = pole_from_plane(stk.n, dip.n)
