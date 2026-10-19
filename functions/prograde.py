@@ -67,9 +67,11 @@ def prograde(salt_thickness: float = 1.35,
 	2. The overburden is a thin elastic plate, with a bending rigidity
 		D = stiffness*h^3/12 that grows with its thickness h. It spreads the
 		load of a thick wedge, but lets the thin cover over the salt bend
-		easily. The pressure in the salt at a fixed datum is
-			P = g*(rho_sed*h - rho_salt*z_ts) - d2/dx2(D d2w/dx2)
-		where z_ts and w are the depth of the top of the salt.
+		easily. The pressure in the salt at a datum of depth z_datum is
+			P = g*(rho_sed*h + rho_salt*(z_datum - z_ts))
+				- d2/dx2(D d2z_ts/dx2)
+		where z_ts is the depth of the top of the salt. The datum is the flat
+		base of the salt, so z_datum - z_ts is the salt thickness H.
 
 	The x axis runs from the distal end (x = 0) to the proximal end wall
 	(x = length), so the wedges prograde from right to left, as in the
@@ -98,8 +100,8 @@ def prograde(salt_thickness: float = 1.35,
 		distal end of the section are not poured. Default 1.
 	dip = depositional dip of the wedges (degrees). Default 4.
 	viscosity = salt viscosity (Pa s). Default 8e3.
-	stiffness = Young's modulus of the overburden (Pa), which sets its
-		bending rigidity. Default 3e3.
+	stiffness = effective Young's modulus of the overburden (Pa), which sets
+		its bending rigidity. Default 3e3.
 	salt_density = density of the salt (kg/m^3). Default 950 (silicone).
 	sed_density = density of the sediment (kg/m^3). Default 1700 (sand).
 	times = times at which the state is stored (days). The run ends at the
@@ -262,10 +264,11 @@ def _salt_step(salt_thk: np.ndarray, sed_thk: np.ndarray, dt: float,
 	The salt flows down the gradient of its pressure P (Pa), with the
 	Poiseuille flux Q = -c dP/dx, c = H^3/(12*viscosity). The change of salt
 	thickness is dH/dt = -dQ/dx = d/dx(c dP/dx) = A P, where A is a
-	diffusion-like operator. With a flat basement, the top of the salt is at
-	depth base - H, so the pressure at a fixed datum is
+	diffusion-like operator. The pressure is evaluated at the flat base of
+	the salt (the datum), where the top of the salt is at depth base - H,
+	so
 
-		P = g*rho_sed*h + g*rho_salt*H + (D H'')'' + constant
+		P = g*rho_sed*h + g*rho_salt*H + (D H'')''
 
 	The first term is the weight of the overburden (thickness h), the second
 	the weight of the salt, and the third the resistance of the overburden,
@@ -290,7 +293,7 @@ def _salt_step(salt_thk: np.ndarray, sed_thk: np.ndarray, dt: float,
 	flow = _flow_operator(h_salt, viscosity, dx*CM)
 	bend = _bending_operator(sed_thk*CM, stiffness, dx*CM)
 
-	# pressure with the present thickness (the constant term is dropped)
+	# pressure at the base of the salt with the present thickness
 	press = GRAVITY*(rho_sed*sed_thk*CM + rho_salt*h_salt) + bend @ h_salt
 
 	while True:
