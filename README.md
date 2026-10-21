@@ -78,6 +78,7 @@ The list of the notebooks grouped by topic is as follows:
 38- [Tectono-sedimentary model](/notebooks/nb38_tect_sed_model.ipynb)<br>
 42- [Trishear inverse modelling](/notebooks/nb42_trishear_inversion.ipynb)<br>
 43- [Trishear modelling of Shijia trench site](/notebooks/nb43_trishear_shijia.ipynb)<br>
+50- [Compaction folds](/notebooks/nb50_compaction_folds.ipynb)<br>
 
 ### Salt
 47 - [Salt minibasins: The DRAWL model](/notebooks/nb47_minibasins.ipynb)<br>
@@ -90,4 +91,4 @@ The list of the notebooks grouped by topic is as follows:
 
 If you have any questions, please contact me at [nestor.cardozo@uis.no](mailto:nestor.cardozo@uis.no).
 
-Last updated: July 11, 2026
+Last updated: October 21, 2026
